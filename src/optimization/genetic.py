@@ -9,6 +9,7 @@ from typing import Any
 from ..floorplan.representation import FloorPlan, Furniture, Room
 from ..scoring.score import LayoutScorer, ScoreResult
 from .base import OptimizationResult, clone_plan, score_rank
+from .polish import polish_result
 from .sampling import (
     candidate_is_valid,
     optimizer_settings,
@@ -292,16 +293,20 @@ def genetic_algorithm(
     if not top_plans:
         top_plans = [clone_plan(best_plan)]
         top_scores = [best_score]
-    return OptimizationResult(
-        algorithm="genetic",
-        initial_plan=clone_plan(plan),
-        best_plan=best_plan,
-        initial_score=initial_score,
-        best_score=best_score,
-        evaluations=evaluations,
-        feasible_layouts=feasible_layouts,
-        history=history,
-        config=settings,
-        top_plans=top_plans,
-        top_scores=top_scores,
+    return polish_result(
+        OptimizationResult(
+            algorithm="genetic",
+            initial_plan=clone_plan(plan),
+            best_plan=best_plan,
+            initial_score=initial_score,
+            best_score=best_score,
+            evaluations=evaluations,
+            feasible_layouts=feasible_layouts,
+            history=history,
+            config=settings,
+            top_plans=top_plans,
+            top_scores=top_scores,
+        ),
+        scorer,
+        config,
     )

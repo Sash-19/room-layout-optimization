@@ -1,0 +1,68 @@
+data:
+  output: data/roomlike
+  seed: 0
+  split_ratios:
+    train: 0.70
+    val: 0.15
+    test: 0.15
+  keep_source_splits: false
+  stratify: true
+  copy_mode: copy
+  verify_images: false
+  dedupe:
+    enabled: true
+    near_threshold: null
+  # Keep room-scale scenes: at least two objects and at least one piece of furniture.
+  # The looser box/window caps retain large SUN RGB-D rooms while still rejecting facades.
+  filter:
+    enabled: true
+    max_boxes_per_image: 80
+    max_class_instances:
+      window: 30
+    min_box_area: 0.0
+    min_boxes_per_image: 2
+    required_any: [bed, desk, chair, couch, table, cabinet]
+  sources:
+    - name: sunrgbd_rooms
+      type: yolo
+      root: data/raw/sunrgbd_yolo
+      names: [bed, desk, chair, couch, table, cabinet, door, window]
+    - name: openimages_rooms
+      type: yolo
+      root: data/raw/openimages_all
+      names: [bed, desk, chair, couch, table, cabinet, door, window]
+
+model:
+  weights: runs/detect/runs/detect/openimages_all_filtered_gpu_60e/weights/best.pt
+  conf: 0.25
+  iou: 0.7
+  imgsz: 640
+  device: null
+  max_det: 300
+  half: false
+  drop_unknown: true
+  classes: []
+  class_map: {}
+
+train:
+  epochs: 40
+  batch: 16
+  imgsz: 640
+  patience: 15
+  optimizer: auto
+  lr0: 0.001
+  cos_lr: true
+  close_mosaic: 10
+  seed: 0
+  project: runs/detect
+  name: roomlike_finetune
+  exist_ok: false
+  plots: true
+
+eval:
+  split: test
+  conf: 0.001
+  report_conf: 0.25
+  limit: null
+  iou_thresholds: [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95]
+  out: results/detection_eval_roomlike

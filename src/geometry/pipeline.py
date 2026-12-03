@@ -11,9 +11,19 @@ from ..floorplan.representation import FloorPlan, Room
 from ..perception.pipeline import PerceptionResult
 from ..utils import load_image
 from .camera import CameraIntrinsics
-from .floor_plane import calibrate_inverse_depth, floor_points_from_mask, fit_floor_plane
+from .floor_plane import (
+    calibrate_inverse_depth,
+    fallback_floor_mask,
+    fit_floor_plane,
+    floor_points_from_mask,
+)
 from .lift import lift_detections, lift_openings
-from .room_boundary import FloorFrame, estimate_room_boundary, expand_room_to_contain
+from .room_boundary import (
+    FloorFrame,
+    detect_partial_view,
+    estimate_room_boundary,
+    expand_room_to_contain,
+)
 from .scale import estimate_scale
 
 
@@ -73,20 +83,39 @@ class GeometryPipeline:
         lift_config = self.config.get("lift", {})
         room_config = self.config.get("room", {})
 
-        floor_mask = None
-        if perception.structures is not None:
-            fraction = float(perception.structures.floor.mean())
-            minimum = float(floor_config.get("min_floor_fraction", 0.02))
-            if fraction >= minimum:
-                floor_mask = perception.structures.floor
+        raw_floor_mask = perception.structures.floor if perception.structures is not None else None
+        raw_wall_mask = perception.structures.wall if perception.structures is not None else None
+        minimum = float(floor_config.get("min_floor_fraction", 0.02))
+        floor_mask, floor_mask_quality = fallback_floor_mask(
+            raw_floor_mask,
+            raw_wall_mask,
+            shape=(image.size[1], image.size[0]),
+            min_fraction=minimum,
+            lower_fraction=float(floor_config.get("fallback_lower_fraction", 0.55)),
+        )
+        raw_fraction = float(raw_floor_mask.mean()) if raw_floor_mask is not None else 0.0
+        if floor_mask_quality == "fallback":
+            if raw_floor_mask is None:
+                warnings.append(
+                    "no floor mask available; fitting the plane on the lower-image fallback region"
+                )
             else:
-                warnings.append(f"floor mask coverage {fraction:.4f} below minimum {minimum:.4f}; fitting on depth")
-        else:
-            warnings.append("no floor mask available; fitting floor plane on all depth pixels")
+                warnings.append(
+                    f"floor mask coverage {raw_fraction:.4f} below minimum {minimum:.4f}; "
+                    "fitting the plane on the lower-image fallback region"
+                )
+        elif floor_mask_quality == "all":
+            warnings.append("no usable floor mask; fitting floor plane on all depth pixels")
+        partial_view = detect_partial_view(raw_floor_mask)
+        if partial_view.get("partial"):
+            warnings.append(
+                "visible floor reaches the left/right image edge; the room extends beyond the photo"
+            )
 
         start = time.perf_counter()
         depth_array = depth.depth
         calibration = None
+        max_tilt = floor_config.get("max_tilt_deg", 60.0)
         fit_options = {
             "floor_mask": floor_mask,
             "stride": int(floor_config.get("sample_stride", 4)),
@@ -94,6 +123,7 @@ class GeometryPipeline:
             "threshold": float(floor_config.get("inlier_threshold", 0.03)),
             "iterations": int(floor_config.get("ransac_iterations", 300)),
             "seed": int(floor_config.get("seed", 0)),
+            "max_tilt_deg": None if max_tilt is None else float(max_tilt),
         }
         try:
             plane = fit_floor_plane(depth_array, camera, **fit_options)
@@ -229,6 +259,12 @@ class GeometryPipeline:
             reliability_reasons.append("furniture outside the estimated room")
         if scale.mode == "unscaled":
             reliability_reasons.append("floor plan is not metric")
+        if floor_mask_quality == "fallback":
+            reliability_reasons.append("no usable floor mask; plane fitted on fallback region")
+        elif floor_mask_quality == "all":
+            reliability_reasons.append("no usable floor mask; plane fitted on all depth pixels")
+        if partial_view.get("partial"):
+            reliability_reasons.append("room extends beyond the photo (partial view)")
         geometry_reliable = not reliability_reasons
 
         metadata = {
@@ -238,6 +274,11 @@ class GeometryPipeline:
             "scale": scale.to_dict(),
             "room_estimate": room_estimate.to_dict(),
             "room_fit": room_fit,
+            "floor_mask": {
+                "quality": floor_mask_quality,
+                "raw_coverage": round(raw_fraction, 4),
+                "partial_view": partial_view,
+            },
             "camera_height_plausible": camera_height_plausible,
             "geometry_reliable": geometry_reliable,
             "reliability_reasons": reliability_reasons,

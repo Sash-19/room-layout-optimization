@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from shapely import affinity
+from functools import lru_cache
+
+from shapely import affinity, wkt as shapely_wkt
 from shapely.geometry import Polygon, box
 
 from ..floorplan.representation import Furniture, Opening, Room
@@ -30,27 +32,53 @@ def inward_point(room: Room, opening: Opening, distance: float) -> tuple[float, 
     return x + dx * float(distance), y + dy * float(distance)
 
 
+@lru_cache(maxsize=4096)
+def _opening_zone_cached(
+    bounds: tuple[float, float, float, float],
+    room_wkt: str,
+    wall_index: int,
+    offset: float,
+    width: float,
+    depth: float,
+    margin: float,
+) -> Polygon | None:
+    min_x, min_y, max_x, max_y = bounds
+    depth = max(0.0, float(depth))
+    margin = max(0.0, float(margin))
+    start = offset - margin
+    end = offset + width + margin
+    if wall_index == 0:
+        rectangle = box(min_x + start, min_y, min_x + end, min_y + depth)
+    elif wall_index == 1:
+        rectangle = box(max_x - depth, min_y + start, max_x, min_y + end)
+    elif wall_index == 2:
+        rectangle = box(min_x + start, max_y - depth, min_x + end, max_y)
+    else:
+        rectangle = box(min_x, min_y + start, min_x + depth, min_y + end)
+    zone = rectangle.intersection(shapely_wkt.loads(room_wkt))
+    return zone if not zone.is_empty and zone.area > 0 else None
+
+
 def opening_zone(
     room: Room,
     opening: Opening,
     depth: float,
     margin: float = 0.0,
 ) -> Polygon | None:
-    min_x, min_y, max_x, max_y = room.bounds
-    depth = max(0.0, float(depth))
-    margin = max(0.0, float(margin))
-    start = opening.offset - margin
-    end = opening.offset + opening.width + margin
-    if opening.wall_index == 0:
-        rectangle = box(min_x + start, min_y, min_x + end, min_y + depth)
-    elif opening.wall_index == 1:
-        rectangle = box(max_x - depth, min_y + start, max_x, min_y + end)
-    elif opening.wall_index == 2:
-        rectangle = box(min_x + start, max_y - depth, min_x + end, max_y)
-    else:
-        rectangle = box(min_x, min_y + start, min_x + depth, min_y + end)
-    zone = rectangle.intersection(room.polygon)
-    return zone if not zone.is_empty and zone.area > 0 else None
+    """Door/window clearance zone.
+
+    Door and window zones depend only on the room rectangle and opening, not on
+    furniture, so they are cached across optimizer evaluations of the same room.
+    """
+    return _opening_zone_cached(
+        tuple(float(value) for value in room.bounds),
+        room.polygon.wkt,
+        int(opening.wall_index),
+        float(opening.offset),
+        float(opening.width),
+        float(depth),
+        float(margin),
+    )
 
 
 def front_zone(item: Furniture, clearance: float | None = None) -> Polygon | None:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -15,15 +16,32 @@ from src.utils import ensure_dir
 
 st.set_page_config(page_title="Room Layout Optimization", layout="wide")
 
+CONFIG_FILES = (
+    ROOT / "configs/perception.yaml",
+    ROOT / "configs/geometry.yaml",
+    ROOT / "configs/scoring.yaml",
+    ROOT / "configs/optimizer.yaml",
+)
+
+
+def config_fingerprint() -> str:
+    digest = hashlib.sha256()
+    for path in CONFIG_FILES:
+        digest.update(path.name.encode("utf-8"))
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:16]
+
 
 @st.cache_resource(show_spinner=False)
-def get_pipeline(algorithm: str, weights: str | None) -> LayoutPipeline:
-    config = load_config(
-        ROOT / "configs/perception.yaml",
-        ROOT / "configs/geometry.yaml",
-        ROOT / "configs/scoring.yaml",
-        ROOT / "configs/optimizer.yaml",
-    )
+def get_pipeline(
+    algorithm: str,
+    weights: str | None,
+    config_hash: str,
+    scale_mode: str,
+    room_width: float | None,
+    room_depth: float | None,
+) -> LayoutPipeline:
+    config = load_config(*CONFIG_FILES)
     if weights:
         config["perception"].setdefault("detector", {})["weights"] = weights
     return LayoutPipeline.from_config(config, algorithm=algorithm)
@@ -66,7 +84,7 @@ def main() -> None:
     image_path = out_dir / uploaded.name
     image_path.write_bytes(uploaded.getbuffer())
 
-    pipeline = get_pipeline(algorithm, weights)
+    pipeline = get_pipeline(algorithm, weights, config_fingerprint(), scale_mode, room_width, room_depth)
     with st.spinner("Running perception, geometry, scoring, and optimization..."):
         try:
             result = pipeline.run(

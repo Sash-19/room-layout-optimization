@@ -20,6 +20,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--epochs", type=int, default=None)
     parser.add_argument("--batch", type=int, default=None)
     parser.add_argument("--imgsz", type=int, default=None)
+    parser.add_argument("--patience", type=int, default=None)
     parser.add_argument("--device", default=None)
     parser.add_argument("--project", default=None)
     parser.add_argument("--name", default=None)
@@ -48,6 +49,8 @@ def main() -> int:
         train_config["batch"] = args.batch
     if args.imgsz is not None:
         train_config["imgsz"] = args.imgsz
+    if args.patience is not None:
+        train_config["patience"] = args.patience
     if args.project:
         train_config["project"] = args.project
     if args.name:

@@ -7,6 +7,7 @@ from typing import Any
 from ..floorplan.representation import FloorPlan, Furniture, Room
 from ..scoring.score import LayoutScorer
 from .base import OptimizationResult, clone_plan, score_rank
+from .polish import polish_result
 from .sampling import optimizer_settings, sample_pose, scoring_settings
 
 
@@ -103,14 +104,18 @@ def greedy_search(
     else:
         best_plan, best_score = clone_plan(plan), initial_score
 
-    return OptimizationResult(
-        algorithm="greedy",
-        initial_plan=clone_plan(plan),
-        best_plan=best_plan,
-        initial_score=initial_score,
-        best_score=best_score,
-        evaluations=evaluations,
-        feasible_layouts=feasible_layouts,
-        history=history,
-        config=settings,
+    return polish_result(
+        OptimizationResult(
+            algorithm="greedy",
+            initial_plan=clone_plan(plan),
+            best_plan=best_plan,
+            initial_score=initial_score,
+            best_score=best_score,
+            evaluations=evaluations,
+            feasible_layouts=feasible_layouts,
+            history=history,
+            config=settings,
+        ),
+        scorer,
+        config,
     )

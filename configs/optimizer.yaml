@@ -10,6 +10,9 @@ random:
   max_consecutive_failures: 15
 greedy:
   candidates_per_item: 120
+polish:
+  passes: 1
+  candidates_per_item: 40
 annealing:
   iterations: 600
   restarts: 2

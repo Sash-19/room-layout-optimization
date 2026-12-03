@@ -32,6 +32,15 @@ class FloorPlane:
     def inlier_ratio(self) -> float:
         return float(self.inliers) / float(self.total) if self.total else 0.0
 
+    @property
+    def tilt_deg(self) -> float:
+        """Angle between the plane normal and the camera's up axis (0 = level floor).
+
+        Camera frame is x right, y down, z forward, so "up" is -y. A wall or other
+        non-floor plane has a tilt near 90 degrees.
+        """
+        return float(np.degrees(np.arccos(np.clip(-self.normal[1], -1.0, 1.0))))
+
     def distance(self, points: np.ndarray) -> np.ndarray:
         points = np.asarray(points, dtype=np.float64).reshape(-1, 3)
         return points @ self.normal + self.offset
@@ -64,6 +73,7 @@ class FloorPlane:
             "inliers": int(self.inliers),
             "total": int(self.total),
             "inlier_ratio": round(self.inlier_ratio, 4),
+            "tilt_deg": round(self.tilt_deg, 2),
             "threshold": round(float(self.threshold), 6),
         }
 
@@ -91,6 +101,54 @@ def _refit_plane(points: np.ndarray) -> tuple[np.ndarray, float]:
     return normal, offset
 
 
+def fallback_floor_mask(
+    floor_mask: np.ndarray | None,
+    wall_mask: np.ndarray | None = None,
+    shape: tuple[int, int] | None = None,
+    min_fraction: float = 0.02,
+    lower_fraction: float = 0.55,
+) -> tuple[np.ndarray | None, str]:
+    """Choose a usable floor mask, falling back to the lower image region.
+
+    A small or missing floor mask used to force RANSAC over every depth pixel,
+    which is how the d9 run produced a degenerate plane. The fallback keeps the
+    lower part of the image (where floor is most likely) and removes wall pixels;
+    a sparse but correct floor mask is unioned back in. Returns ``(mask, quality)``
+    where quality is ``"full"``, ``"fallback"``, or ``"all"``.
+    """
+    if floor_mask is not None:
+        floor = np.asarray(floor_mask, dtype=bool)
+        if floor.mean() >= float(min_fraction):
+            return floor, "full"
+        reference = floor
+    else:
+        reference = None if wall_mask is None else np.asarray(wall_mask, dtype=bool)
+
+    if reference is not None:
+        height, width = reference.shape
+    elif shape is not None:
+        height, width = int(shape[0]), int(shape[1])
+    else:
+        return None, "all"
+
+    fallback = np.zeros((height, width), dtype=bool)
+    start = max(0, min(height - 1, int(round(float(lower_fraction) * height))))
+    fallback[start:, :] = True
+    if wall_mask is not None:
+        wall = np.asarray(wall_mask, dtype=bool)
+        if wall.shape != fallback.shape:
+            raise ValueError("wall mask shape must match floor mask")
+        fallback &= ~wall
+        if floor_mask is not None:
+            fallback |= np.asarray(floor_mask, dtype=bool) & ~wall
+    elif floor_mask is not None:
+        fallback |= np.asarray(floor_mask, dtype=bool)
+
+    if fallback.mean() >= float(min_fraction):
+        return fallback, "fallback"
+    return None, "all"
+
+
 def fit_floor_plane(
     depth: np.ndarray,
     camera: CameraIntrinsics,
@@ -100,6 +158,7 @@ def fit_floor_plane(
     threshold: float = 0.03,
     iterations: int = 300,
     seed: int = 0,
+    max_tilt_deg: float | None = 60.0,
 ) -> FloorPlane:
     depth = np.asarray(depth, dtype=np.float64)
     if depth.shape != (camera.height, camera.width):
@@ -148,7 +207,13 @@ def fit_floor_plane(
         offset = -offset
     if offset < 0:
         raise ValueError("fitted floor plane lies above the camera; floor fit failed")
-    return FloorPlane(normal, offset, inliers=int(best_count), total=len(points), threshold=float(threshold))
+    plane = FloorPlane(normal, offset, inliers=int(best_count), total=len(points), threshold=float(threshold))
+    if max_tilt_deg is not None and plane.tilt_deg > float(max_tilt_deg):
+        raise ValueError(
+            f"fitted plane is tilted {plane.tilt_deg:.0f} deg from the camera's vertical axis "
+            f"(limit {float(max_tilt_deg):.0f}); it is probably a wall or a degenerate fit, not the floor"
+        )
+    return plane
 
 
 def calibrate_inverse_depth(

@@ -6,16 +6,27 @@ data:
     val: 0.15
     test: 0.15
   keep_source_splits: false
+  stratify: true
   copy_mode: copy
   verify_images: false
+  # Collapse the same photo appearing in several sources, and report any photo that
+  # still lands in more than one split. near_threshold (dHash Hamming distance, e.g. 4)
+  # additionally merges visually near-identical photos; null = exact duplicates only.
+  dedupe:
+    enabled: true
+    near_threshold: null
+  # Open Images contains building facades labelled with hundreds of windows.
+  # Drop those outliers before splitting so the detector sees room-scale scenes.
+  filter:
+    enabled: true
+    max_boxes_per_image: 40
+    max_class_instances:
+      window: 20
+    min_box_area: 0.0
   sources:
-    - name: openimages_rooms_a
+    - name: openimages_rooms
       type: yolo
-      root: data/raw/openimages
-      names: [bed, desk, chair, couch, table, cabinet, door, window]
-    - name: openimages_rooms_b
-      type: yolo
-      root: data/raw/openimages_b
+      root: data/raw/openimages_all
       names: [bed, desk, chair, couch, table, cabinet, door, window]
 
 model:

@@ -175,3 +175,24 @@ def test_simulated_annealing_improves_and_returns_top_k():
     }
     assert len(keys) == len(result.top_plans)
 
+
+def test_polish_plan_preserves_or_improves_the_layout():
+    from src.optimization import polish_plan
+
+    plan = make_plan(
+        furniture=[
+            Furniture("bed", 1.6, 2.0, 1.0, 1.0, wall_affinity=True),
+            Furniture("desk", 1.2, 0.6, 3.0, 2.0),
+            Furniture("chair", 0.5, 0.5, 3.0, 2.0),
+        ]
+    )
+    scorer = LayoutScorer.from_config({"grid": {"resolution": 0.1}})
+    initial = scorer.evaluate(plan)
+    config = make_config(polish={"passes": 1, "candidates_per_item": 20})
+
+    polished, score, evaluations, history = polish_plan(plan, scorer, config)
+
+    assert (score.feasible, score.total) >= (initial.feasible, initial.total)
+    assert evaluations > 1
+    assert len(polished.room.furniture) == 3
+    assert all("polish:" in entry["stage"] for entry in history)

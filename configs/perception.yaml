@@ -1,5 +1,5 @@
 detector:
-  weights: yolov8s.pt
+  weights: weights/roomlike_yolov8s_best.pt
   conf: 0.25
   iou: 0.7
   imgsz: 640

@@ -130,6 +130,37 @@ def estimate_room_boundary(
     )
 
 
+def detect_partial_view(
+    floor_mask: np.ndarray | None,
+    edge_fraction: float = 0.02,
+    min_coverage: float = 0.02,
+) -> dict[str, Any]:
+    """Detect whether the visible floor runs off the left or right image edge.
+
+    If floor pixels touch a side edge, the corresponding wall is outside the photo,
+    so the estimated room width is a lower bound rather than a measurement.
+    """
+    if floor_mask is None:
+        return {"available": False, "partial": False}
+    floor = np.asarray(floor_mask, dtype=bool)
+    if floor.ndim != 2 or floor.size == 0:
+        return {"available": False, "partial": False}
+    height, width = floor.shape
+    band_x = max(1, int(round(float(edge_fraction) * width)))
+    band_y = max(1, int(round(float(edge_fraction) * height)))
+    left = float(floor[:, :band_x].mean())
+    right = float(floor[:, -band_x:].mean())
+    bottom = float(floor[-band_y:, :].mean())
+    partial = max(left, right) >= float(min_coverage)
+    return {
+        "available": True,
+        "partial": bool(partial),
+        "left_edge_fraction": round(left, 4),
+        "right_edge_fraction": round(right, 4),
+        "bottom_edge_fraction": round(bottom, 4),
+    }
+
+
 def expand_room_to_contain(
     estimate: RoomEstimate,
     footprints,

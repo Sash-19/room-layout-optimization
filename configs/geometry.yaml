@@ -12,6 +12,9 @@ floor:
   sample_stride: 4
   max_points: 20000
   min_floor_fraction: 0.02
+  # Reject fitted planes tilted more than this from the camera's vertical axis (walls are ~90).
+  # Set to null to disable.
+  max_tilt_deg: 60.0
   seed: 0
 
 scale:

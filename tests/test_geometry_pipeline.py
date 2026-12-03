@@ -6,7 +6,7 @@ from PIL import Image
 
 from src.geometry.pipeline import GeometryPipeline
 from src.perception.pipeline import PerceptionResult
-from src.schemas import DepthMap, Detection
+from src.schemas import DepthMap, Detection, StructureMasks
 from tests.synthetic_geometry import (
     HEIGHT,
     WIDTH,
@@ -14,6 +14,7 @@ from tests.synthetic_geometry import (
     make_camera,
     make_depth,
     make_door_detection,
+    make_floor_mask,
     make_structures,
 )
 
@@ -109,3 +110,35 @@ def test_geometry_pipeline_rejects_size_mismatch():
     image = Image.new("RGB", (100, 100), (255, 255, 255))
     with pytest.raises(ValueError):
         GeometryPipeline.from_config(make_config()).run(image, make_result())
+
+def test_geometry_pipeline_flags_low_floor_mask_fallback():
+    camera = make_camera()
+    floor = np.zeros((HEIGHT, WIDTH), dtype=bool)
+    floor[240:250, 320:330] = True
+    structures = StructureMasks(floor=floor, wall=np.zeros_like(floor), source="test")
+    result = PerceptionResult(
+        detections=[make_bed_detection(), make_door_detection()],
+        image_size=(WIDTH, HEIGHT),
+        depth=DepthMap(make_depth(camera), metric=True, source="synthetic"),
+        structures=structures,
+    )
+    image = Image.new("RGB", (WIDTH, HEIGHT), (255, 255, 255))
+    plan = GeometryPipeline.from_config(make_config()).run(image, result)
+    assert plan.metadata["floor_mask"]["quality"] == "fallback"
+    assert any("fallback region" in reason for reason in plan.metadata["reliability_reasons"])
+
+
+def test_geometry_pipeline_flags_partial_view():
+    floor = make_floor_mask(rect=(0, 300, WIDTH, 460))
+    structures = StructureMasks(floor=floor, wall=np.zeros_like(floor), source="test")
+    camera = make_camera()
+    result = PerceptionResult(
+        detections=[make_bed_detection(), make_door_detection()],
+        image_size=(WIDTH, HEIGHT),
+        depth=DepthMap(make_depth(camera), metric=True, source="synthetic"),
+        structures=structures,
+    )
+    image = Image.new("RGB", (WIDTH, HEIGHT), (255, 255, 255))
+    plan = GeometryPipeline.from_config(make_config()).run(image, result)
+    assert plan.metadata["floor_mask"]["partial_view"]["partial"] is True
+    assert "room extends beyond the photo (partial view)" in plan.metadata["reliability_reasons"]

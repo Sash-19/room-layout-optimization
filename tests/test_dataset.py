@@ -7,8 +7,11 @@ from PIL import Image
 from src.dataset import (
     LabeledSample,
     assign_splits,
+    check_split_leakage,
     coco_xywh_to_yolo,
     collect_coco_source,
+    dedupe_samples,
+    difference_hash,
     remap_yolo_line,
     split_counts,
     write_dataset,
@@ -101,3 +104,102 @@ def test_collect_coco_source(tmp_path):
     assert len(samples) == 1
     assert samples[0].labels[0][0] == "couch"
     assert samples[0].labels[0][1] == pytest.approx([0.3, 0.3, 0.4, 0.4])
+
+
+def _noise_image(path, seed, size=(64, 48)):
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    Image.fromarray(rng.integers(0, 255, (size[1], size[0], 3), dtype="uint8")).save(path)
+
+
+def test_dedupe_collapses_files_shared_between_sources(tmp_path):
+    root_a, root_b = tmp_path / "a", tmp_path / "b"
+    root_a.mkdir()
+    root_b.mkdir()
+    for name, seed in (("x.png", 1), ("y.png", 2), ("z.png", 3)):
+        _noise_image(root_a / name, seed)
+    for name, seed in (("x.png", 1), ("y.png", 2), ("w.png", 4)):  # x, y duplicated across sources
+        _noise_image(root_b / name, seed)
+    label = [("bed", [0.5, 0.5, 0.2, 0.2])]
+    samples = [LabeledSample(root_a / n, list(label), "a") for n in ("x.png", "y.png", "z.png")]
+    samples += [LabeledSample(root_b / n, list(label), "b") for n in ("x.png", "y.png", "w.png")]
+
+    unique, report = dedupe_samples(samples)
+    assert report == {"input": 6, "unique": 4, "removed": 2, "near_threshold": None}
+    assert len(unique) == 4
+
+
+def test_dedupe_keeps_best_labelled_copy_and_is_stable(tmp_path):
+    first, second = tmp_path / "1.png", tmp_path / "2.png"
+    _noise_image(first, 7)
+    second.write_bytes(first.read_bytes())
+    sparse = LabeledSample(first, [("bed", [0.5, 0.5, 0.2, 0.2])], "a")
+    rich = LabeledSample(second, [("bed", [0.5, 0.5, 0.2, 0.2]), ("window", [0.3, 0.3, 0.1, 0.1])], "b")
+    unique, _ = dedupe_samples([sparse, rich])
+    assert unique == [rich]
+    unique_again, _ = dedupe_samples([sparse, rich])
+    assert unique_again == unique
+
+
+def test_dedupe_near_duplicates_only_when_enabled(tmp_path):
+    original, reencoded, other = tmp_path / "o.png", tmp_path / "r.jpg", tmp_path / "p.png"
+    _noise_image(original, 11, size=(128, 96))
+    with Image.open(original) as handle:
+        handle.save(reencoded, quality=60)
+    _noise_image(other, 99, size=(128, 96))
+    label = [("bed", [0.5, 0.5, 0.2, 0.2])]
+    samples = [LabeledSample(path, list(label), "s") for path in (original, reencoded, other)]
+
+    assert dedupe_samples(samples)[1]["unique"] == 3  # byte-different, so exact mode keeps all
+    near, report = dedupe_samples(samples, near_threshold=10)
+    assert report["unique"] == 2
+    assert difference_hash(original) != difference_hash(other)
+
+
+def test_check_split_leakage_flags_shared_photos(tmp_path):
+    a, b = tmp_path / "a.png", tmp_path / "b.png"
+    _noise_image(a, 1)
+    b.write_bytes(a.read_bytes())
+    label = [("bed", [0.5, 0.5, 0.2, 0.2])]
+    leaking = {
+        "train": [LabeledSample(a, list(label), "s")],
+        "val": [],
+        "test": [LabeledSample(b, list(label), "s")],
+    }
+    result = check_split_leakage(leaking)
+    assert result["leaking_groups"] == 1
+    assert result["by_split_pair"] == {"test+train": 1}
+
+    unique, _ = dedupe_samples([item for items in leaking.values() for item in items])
+    clean = {"train": unique, "val": [], "test": []}
+    assert check_split_leakage(clean)["leaking_groups"] == 0
+
+
+def test_dedupe_tolerates_unreadable_paths():
+    samples = [LabeledSample(None, [("bed", [0.5, 0.5, 0.2, 0.2])], "s") for _ in range(3)]
+    unique, report = dedupe_samples(samples)
+    assert report["unique"] == 3 and len(unique) == 3
+
+def test_dedupe_unions_labels_from_duplicate_sources(tmp_path):
+    first, second = tmp_path / "a.png", tmp_path / "b.png"
+    _noise_image(first, 21)
+    second.write_bytes(first.read_bytes())
+    one = LabeledSample(first, [("bed", [0.5, 0.5, 0.2, 0.2])], "a")
+    two = LabeledSample(second, [("window", [0.2, 0.2, 0.1, 0.1])], "b")
+    unique, report = dedupe_samples([one, two])
+    assert report["unique"] == 1
+    assert len(unique) == 1
+    assert {name for name, _ in unique[0].labels} == {"bed", "window"}
+
+
+def test_assign_splits_stratifies_rare_classes():
+    label = [("window", [0.5, 0.5, 0.2, 0.2])]
+    samples = [LabeledSample(None, list(label), "x") for _ in range(140)]
+    samples += [LabeledSample(None, [("couch", [0.5, 0.5, 0.2, 0.2])], "x") for _ in range(30)]
+    samples += [LabeledSample(None, [("bed", [0.5, 0.5, 0.2, 0.2])], "x") for _ in range(20)]
+    splits = assign_splits(samples, {"train": 0.7, "val": 0.15, "test": 0.15}, seed=5)
+    assert [len(splits[split]) for split in ("train", "val", "test")] == [133, 28, 29]
+    for split in ("train", "val", "test"):
+        classes = {name for item in splits[split] for name, _ in item.labels}
+        assert {"bed", "couch", "window"} <= classes
