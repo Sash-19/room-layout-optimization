@@ -37,6 +37,7 @@
         <a href="#problems">Problems</a>
         <a href="#discussion">Discussion</a>
         <a href="#reproduce">Reproduce</a>
+        <a href="https://github.com/Sash-19/room-layout-optimization" target="_blank" rel="noopener">Video</a>
       </nav>
     </div>
   </header>
@@ -55,6 +56,7 @@
           <div class="hero-actions">
             <a class="button primary" href="#results">See the results</a>
             <a class="button" href="https://github.com/Sash-19/room-layout-optimization" target="_blank" rel="noopener">Source</a>
+            <a class="button" href="https://github.com/Sash-19/room-layout-optimization" target="_blank" rel="noopener">Video</a>
           </div>
           <p class="byline">
             Sashvath Karthik &middot; Fall 2026 &middot;
@@ -62,11 +64,10 @@
           </p>
         </div>
         <figure class="hero-figure">
-          <img src="assets/live_overlay.png" alt="An optimized floor plan overlaid on a hotel room photograph" width="1024" height="768">
+          <img src="assets/hero_success_room.png" alt="Optimized floor plan for a successful room" width="1024" height="768">
           <figcaption>
-            Live run: the recovered plan is projected back onto the photo. Optimization lifts this
-            room from 0.843 to 0.900, though the reliability gate still flags it because the room
-            extends beyond the frame.
+            Clean success: the optimized layout for room <code>0000388_8dce103f</code> scores 0.871
+            and satisfies all hard constraints.
           </figcaption>
         </figure>
       </div>
@@ -99,7 +100,7 @@
       <div class="shell">
         <div class="section-head">
           <p class="eyebrow">Motivation</p>
-          <h2>Make the reasoning explicit</h2>
+          <h2>Motivation</h2>
           <p>
             People rearrange rooms by reasoning about overlap, walkways, doors, windows, and which
             furniture belongs against a wall. That reasoning is almost always implicit and done by
@@ -111,8 +112,8 @@
             <h3>Why it matters</h3>
             <ul class="clean-list">
               <li>Interior planning, real-estate staging, accessibility checks, and home-design apps all need a spatial model of a room. Most people have a photo, not a CAD file.</li>
-              <li>Most single-image methods are end-to-end black boxes. This pipeline exposes every intermediate result: detections, lifted footprints, violated constraints, and the score breakdown.</li>
-              <li>The project separates two questions that are usually tangled together.</li>
+              <li>Most single-image methods are end-to-end black boxes. My pipeline exposes every intermediate result: detections, lifted footprints, violated constraints, and the score breakdown.</li>
+              <li>I separated two questions that are usually tangled together.</li>
             </ul>
           </div>
           <div class="callout">
@@ -121,8 +122,8 @@
             <p class="callout-vs">versus</p>
             <p class="callout-question">&ldquo;Given the perceived room, is the arrangement good?&rdquo;</p>
             <p>
-              That separation produced the most useful result. Optimization cannot repair a wrong
-              room model, so the reliability gate reports the problem instead of hiding it.
+              That separation was the key result. Optimization cannot repair a wrong
+              room model, so the reliability gate reports the problem.
             </p>
           </div>
         </div>
@@ -133,9 +134,9 @@
       <div class="shell">
         <div class="section-head">
           <p class="eyebrow">Approach</p>
-          <h2>Seven questions, one pipeline</h2>
+          <h2>Approach</h2>
           <p>
-            The system behaves like a small chain of questions, from &ldquo;what is in the room?&rdquo;
+            My system behaves like a small chain of questions, from &ldquo;what is in the room?&rdquo;
             to &ldquo;can I trust this geometry?&rdquo;
           </p>
         </div>
@@ -155,7 +156,7 @@
           <div class="step"><span>04</span><h3>How big are things?</h3><p>Rays through each box&rsquo;s bottom corners hit the plane to place a footprint.</p></div>
           <div class="step"><span>05</span><h3>Write it down</h3><p>The room, furniture, and openings become a structured JSON floor plan.</p></div>
           <div class="step"><span>06</span><h3>Judge it</h3><p>Four hard constraints and nine soft terms produce a score in [0, 1].</p></div>
-          <div class="step"><span>07</span><h3>Improve and check</h3><p>Four optimizers search the feasible region; a reliability gate flags untrustworthy geometry.</p></div>
+          <div class="step"><span>07</span><h3>Improve and check</h3><p>Four optimizers search the feasible region; a reliability gate flags untrustworthy geometry (see Finding 1).</p></div>
         </div>
 
         <div class="callout narrow">
@@ -163,9 +164,9 @@
           <p>
             The scoring function is hand-specified, not learned. Each term can be switched off and
             its effect measured, which makes failure modes explainable. LayoutNet and LED2-Net
-            predict room layout end-to-end, and ATISS learns furniture placement. This project
-            contributes the integration and the spatial-reasoning layer; the detector and depth
-            model are existing components.
+            predict room layout end-to-end, and ATISS learns furniture placement. I contribute
+            the integration and the spatial-reasoning layer; the detector and depth model are
+            existing components.
           </p>
         </div>
       </div>
@@ -175,7 +176,7 @@
       <div class="shell">
         <div class="section-head">
           <p class="eyebrow">Implementation</p>
-          <h2>From pixels to a scored plan</h2>
+          <h2>Implementation</h2>
         </div>
 
         <div class="table-wrap">
@@ -185,7 +186,7 @@
             </thead>
             <tbody>
               <tr><td>Perception</td><td>YOLOv8 detector (8-class taxonomy), Depth Anything V2, SegFormer (ADE20K) floor/wall</td><td>detections, depth map, floor/wall masks</td></tr>
-              <tr><td>Geometry</td><td>camera intrinsics (config, EXIF, or 65&deg; FOV fallback), RANSAC floor plane, scale resolution, percentile room rectangle, footprint lifting</td><td>metric-ish floor plan</td></tr>
+              <tr><td>Geometry</td><td>camera intrinsics (config, EXIF, or 65&deg; FOV fallback), RANSAC floor plane, scale resolution, percentile room rectangle, footprint lifting</td><td>floor plan (scale per mode)</td></tr>
               <tr><td>Representation</td><td><code>Room</code>, <code>Furniture</code>, <code>Opening</code>, <code>FloorPlan</code> with per-class size priors</td><td>JSON</td></tr>
               <tr><td>Scoring</td><td>4 hard constraints + 9 soft terms on a 5 cm grid; distance transform for walkways; A* for door-to-furniture reachability</td><td>score, breakdown, violations</td></tr>
               <tr><td>Optimization</td><td>random, greedy, simulated annealing, genetic, plus a coordinate-descent polish</td><td>best layout, top-K alternatives</td></tr>
@@ -197,7 +198,7 @@
         <div class="grid-2 top-gap">
           <div class="card">
             <h3>Scale handling</h3>
-            <p>Relative depth gives shape up to an unknown scale, so the pipeline exposes four explicit modes plus an auto fallback, and it reports which one it used.</p>
+            <p>Relative depth gives shape up to an unknown scale, so I built four explicit modes plus an auto fallback, and the pipeline reports which one it used.</p>
             <ul class="clean-list tight">
               <li><code>metric</code>: use metric depth as-is (needs a metric checkpoint)</li>
               <li><code>reference</code>: scale by a known object width (default door = 0.8 m)</li>
@@ -210,7 +211,7 @@
             <h3>Reliability gate</h3>
             <p>Combines camera-height plausibility (0.8&ndash;2.5 m), room-vs-furniture fit, floor-mask coverage (minimum 2%), and plane-fit quality into <code>geometry_reliable</code> plus human-readable reasons.</p>
             <div class="callout good tight">
-              <p><strong>Principle:</strong> report untrustworthy geometry instead of hiding it.</p>
+              <p><strong>Principle:</strong> report untrustworthy geometry by design.</p>
             </div>
           </div>
         </div>
@@ -226,11 +227,29 @@
             </ul>
             <p>Candidates are ranked lexicographically by <code>(feasible, score, -violation_area)</code>, so feasibility always outranks quality.</p>
           </div>
-          <div class="card">
-            <h3>Soft terms</h3>
-            <p><code>overlap</code>, <code>walk</code>, <code>path</code>, <code>wall</code>, <code>door</code>, <code>window</code>, <code>util</code>, <code>clear</code>, <code>pair</code>.</p>
-            <p>Walkable area is measured with a distance transform, and door reachability uses A*. The score breakdown exposes every term, so a surprising result can be traced.</p>
-          </div>
+            <div class="card">
+              <h3>Soft terms</h3>
+              <p><code>overlap</code>, <code>walk</code>, <code>path</code>, <code>wall</code>, <code>door</code>, <code>window</code>, <code>util</code>, <code>clear</code>, <code>pair</code>.</p>
+              <p>Walkable area is measured with a distance transform, and door reachability uses A*. The score breakdown exposes every term, so a surprising result can be traced.</p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Term</th><th>Meaning</th><th>Weight</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td><code>overlap</code></td><td>Penalizes footprint intersections</td><td>0.06</td></tr>
+                    <tr><td><code>walk</code></td><td>Rewards walkable area (distance transform)</td><td>0.22</td></tr>
+                    <tr><td><code>path</code></td><td>Rewards short door-to-furniture paths (A*)</td><td>0.08</td></tr>
+                    <tr><td><code>wall</code></td><td>Rewards furniture near walls</td><td>0.14</td></tr>
+                    <tr><td><code>door</code></td><td>Penalizes blocking door clearance zones</td><td>0.18</td></tr>
+                    <tr><td><code>window</code></td><td>Penalizes tall furniture covering windows</td><td>0.04</td></tr>
+                    <tr><td><code>util</code></td><td>Rewards room utilization (coverage)</td><td>0.10</td></tr>
+                    <tr><td><code>clear</code></td><td>Rewards front clearance for furniture</td><td>0.16</td></tr>
+                    <tr><td><code>pair</code></td><td>Rewards co-location of furniture pairs</td><td>0.02</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
         </div>
 
         <div class="table-wrap top-gap">
@@ -248,6 +267,21 @@
         </div>
         <p class="note">All four share one sampler and one scorer, keep <code>locked</code> furniture fixed, and finish with a polish pass that re-places one item at a time and keeps only strict improvements.</p>
 
+        <h3 class="subsection-title">Implementation details</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Component</th><th>Detail</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Stage A (Open Images)</td><td>YOLOv8n, 50 epochs, early stop at epoch 24, NVIDIA RTX 3080</td></tr>
+              <tr><td>Stage B (Room-like)</td><td>YOLOv8n fine-tune, 30 epochs, early stop at epoch 24, NVIDIA RTX 3080</td></tr>
+              <tr><td>End-to-end runtime (cached room)</td><td>~4&ndash;21 s depending on optimizer (fast budget)</td></tr>
+              <tr><td>End-to-end runtime (live photo)</td><td>~60&ndash;90 s (detection + depth + segmentation + optimization)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
         <h3 class="subsection-title">Demo UI</h3>
         <figure class="figure wide">
           <img src="assets/demo.png" alt="Streamlit demo interface with photo upload, optimizer selection, scale mode, and run button" width="1280" height="720">
@@ -260,10 +294,10 @@
       <div class="shell">
         <div class="section-head">
           <p class="eyebrow">Data and detector training</p>
-          <h2>Two stages, because no single dataset was enough</h2>
+          <h2>Data</h2>
           <p>
-            The available data is either object-centric or room-scale but limited in size. Stage A
-            teaches class appearance across viewpoints; stage B teaches whole-room context.
+            The available data is either object-centric or room-scale but limited in size. I used
+            Stage A to teach class appearance across viewpoints; Stage B to teach whole-room context.
           </p>
         </div>
         <div class="grid-2">
@@ -279,7 +313,8 @@
           </div>
         </div>
 
-        <div class="table-wrap top-gap">
+        <details class="table-wrap top-gap">
+          <summary>Dataset split table (click to expand)</summary>
           <table>
             <thead>
               <tr><th>Split</th><th>Images</th><th>Instances</th><th>bed</th><th>desk</th><th>chair</th><th>couch</th><th>table</th><th>cabinet</th><th>door</th><th>window</th></tr>
@@ -290,15 +325,12 @@
               <tr><td>test</td><td>1,199</td><td>6,000</td><td>177</td><td>345</td><td>2,394</td><td>273</td><td>1,038</td><td>902</td><td>352</td><td>519</td></tr>
             </tbody>
           </table>
-        </div>
+        </details>
 
-        <div class="callout warn top-gap">
-          <p class="callout-label">Not collected</p>
-          <p>
-            No hand-measured own-room dataset was collected. A template and measurement protocol
-            exist, but no rooms were measured, so <strong>metric accuracy is not claimed.</strong>
-          </p>
-        </div>
+        <p class="note top-gap">
+          No hand-measured own-room dataset was collected. A template and measurement protocol
+          exist, but no rooms were measured, so metric accuracy is not claimed.
+        </p>
       </div>
     </section>
 
@@ -306,7 +338,7 @@
       <div class="shell">
         <div class="section-head">
           <p class="eyebrow">Results</p>
-          <h2>What improved, and by how much</h2>
+          <h2>Results</h2>
           <p>
             All optimization numbers use the same scorer and the fast budget in
             <code>configs/optimizer_fast.yaml</code> on six cached real rooms.
@@ -328,7 +360,7 @@
         </div>
         <p class="note">
           Every class improves. Biggest gains: couch (+0.197) and door (+0.194). Weakest class:
-          desk (AP 0.059), mostly desk/table confusion. The earlier 800-image run is excluded
+          desk (AP 0.059), mostly desk/table confusion. I excluded the earlier 800-image run
           because duplicate files leaked into its 120-image test split.
         </p>
         <p class="note">
@@ -339,7 +371,8 @@
 
         <h3 class="subsection-title">Scale calibration: reported scale modes</h3>
         <p class="section-sub">Room <code>000000000632</code>, relative depth versus a metric-depth checkpoint.</p>
-        <div class="table-wrap">
+        <details class="table-wrap">
+          <summary>Scale calibration table (click to expand)</summary>
           <table>
             <thead>
               <tr><th>Depth</th><th>Requested</th><th>Reported</th><th>Scale</th><th>Room (m)</th><th>Camera height (m)</th><th>Score</th></tr>
@@ -353,7 +386,7 @@
               <tr><td>metric</td><td>user</td><td>user</td><td>2.302</td><td>3.50 &times; 4.00</td><td>3.67</td><td>0.875</td></tr>
             </tbody>
           </table>
-        </div>
+        </details>
         <p class="note">
           Relative depth cannot provide metric output, so requesting <code>metric</code> returns
           <code>unscaled</code>. In <code>user</code> mode the room dimensions match the requested
@@ -378,6 +411,11 @@
         <div class="takeaways">
           <p><strong>Greedy ties annealing at about half the runtime and 1.6&times; fewer evaluations.</strong> Annealing&rsquo;s advantage is top-K diversity; its best score is no better. Genetic is competitive but pays for population overhead on this small sample.</p>
         </div>
+        <p class="note">
+          The initial 0/6 feasible rate largely reflects perception and class-prior errors in the
+          detected plans, not badly arranged real rooms. Part of the gain comes from repairing those
+          artifacts.
+        </p>
 
         <div class="figure-grid top-gap">
           <figure class="figure">
@@ -386,7 +424,19 @@
           </figure>
           <figure class="figure">
             <img src="assets/failure_before_after.png" alt="Before and after floor plans for a geometry failure room" width="1950" height="900">
-            <figcaption><strong>Geometry failure.</strong> Room <code>000000000632</code>: the room rectangle cannot hold the furniture, so no optimizer can make it feasible.</figcaption>
+            <figcaption><strong>Geometry failure (see Finding 1).</strong> Room <code>000000000632</code>: the room rectangle cannot hold the furniture, so no optimizer can make it feasible.</figcaption>
+          </figure>
+          <figure class="figure">
+            <img src="assets/room_000000000139_before_after.png" alt="Before and after floor plans for room 000000000139" width="1950" height="900">
+            <figcaption><strong>Success.</strong> Room <code>000000000139</code>: 0.811 &rarr; 0.859, feasible after optimization.</figcaption>
+          </figure>
+          <figure class="figure">
+            <img src="assets/room_0000386_42fee4f6_before_after.png" alt="Before and after floor plans for room 0000386_42fee4f6" width="1950" height="900">
+            <figcaption><strong>Success.</strong> Room <code>0000386_42fee4f6</code>: 0.866 &rarr; 0.920, feasible after optimization.</figcaption>
+          </figure>
+          <figure class="figure">
+            <img src="assets/room_0000392_8e28bfc0_before_after.png" alt="Before and after floor plans for room 0000392_8e28bfc0" width="1950" height="900">
+            <figcaption><strong>Success.</strong> Room <code>0000392_8e28bfc0</code>: 0.679 &rarr; 0.856, feasible after optimization.</figcaption>
           </figure>
         </div>
 
@@ -442,7 +492,8 @@
 
         <h3 class="subsection-title">Ablation: what each scoring term contributes</h3>
         <p class="section-sub">Each term is removed from the objective, then the result is evaluated with the full scorer.</p>
-        <div class="table-wrap">
+        <details class="table-wrap">
+          <summary>Full ablation table (click to expand)</summary>
           <table>
             <thead>
               <tr><th>Removed term</th><th>Full score</th><th>Feasible rate</th><th>Overlaps</th><th>Doors blocked</th><th>Walkable m&sup2;</th></tr>
@@ -460,11 +511,12 @@
               <tr><td>window</td><td>0.856</td><td>0.67</td><td>3</td><td>0</td><td>3.35</td></tr>
             </tbody>
           </table>
-        </div>
+        </details>
         <p class="note">
-          Most terms prevent a specific, measurable failure. The <code>util</code> and
-          <code>window</code> terms had no effect on this sample and are candidates for reweighting
-          or better test coverage.
+          Only <code>overlap</code> and <code>door</code> prevent hard violations. <code>walk</code>,
+          <code>clear</code>, and <code>wall</code> affect quality or walkable area. <code>path</code>,
+          <code>pair</code>, <code>util</code>, and <code>window</code> have little or no effect on
+          this sample (removing <code>pair</code> slightly raises the score).
         </p>
 
         <div class="grid-2 top-gap">
@@ -484,23 +536,24 @@
             </div>
             <p class="note">Optimization still helps at every noise level; the gain shrinks by about 23% at the largest noise.</p>
           </div>
-          <div class="card">
-            <h3>Weight sensitivity</h3>
-            <p>Scaling a weight by 0.25&times; or 4&times;, then re-scoring with the baseline weights.</p>
-            <div class="table-wrap flat">
-              <table>
-                <thead><tr><th>Variant</th><th>Baseline score</th><th>Walkable m&sup2;</th></tr></thead>
-                <tbody>
-                  <tr><td>baseline</td><td>0.8560</td><td>3.349</td></tr>
-                  <tr><td>walk &times;4</td><td>0.8551</td><td>3.602</td></tr>
-                  <tr><td>walk &times;0.25</td><td>0.8546</td><td>3.297</td></tr>
-                  <tr><td>door &times;4</td><td>0.8560</td><td>3.349</td></tr>
-                  <tr><td>clear &times;4</td><td>0.8560</td><td>3.349</td></tr>
-                </tbody>
-              </table>
+            <div class="card">
+              <h3>Weight sensitivity</h3>
+              <p>Scaling a weight by 0.25&times; or 4&times;, then re-scoring with the baseline weights.</p>
+              <details class="table-wrap flat">
+                <summary>Weight sensitivity table (click to expand)</summary>
+                <table>
+                  <thead><tr><th>Variant</th><th>Score under baseline weights</th><th>Walkable m&sup2;</th></tr></thead>
+                  <tbody>
+                    <tr><td>baseline</td><td>0.8560</td><td>3.349</td></tr>
+                    <tr><td>walk &times;4</td><td>0.8551</td><td>3.602</td></tr>
+                    <tr><td>walk &times;0.25</td><td>0.8546</td><td>3.297</td></tr>
+                    <tr><td>door &times;4</td><td>0.8560</td><td>3.349</td></tr>
+                    <tr><td>clear &times;4</td><td>0.8560</td><td>3.349</td></tr>
+                  </tbody>
+                </table>
+              </details>
+              <p class="note">Heavier <code>walk</code> weight buys about 0.25 m&sup2; more walkable area without raising the baseline score. Hard-constraint feasibility does not depend on weights.</p>
             </div>
-            <p class="note">Heavier <code>walk</code> weight buys about 0.25 m&sup2; more walkable area without raising the baseline score. Hard-constraint feasibility does not depend on weights.</p>
-          </div>
         </div>
         <figure class="figure wide top-gap">
           <img src="assets/e6_robustness.png" alt="Robustness plot showing mean score delta and improvement rate versus injected noise" width="975" height="630">
@@ -518,30 +571,34 @@
               <tr><td><code>2a0905&hellip;</code></td><td>0.785</td><td>0.817</td><td>yes</td><td class="bad">no</td><td>not metric; room extends beyond photo</td></tr>
               <tr><td><code>3030fc&hellip;</code></td><td>0.600</td><td>0.651</td><td class="bad">no</td><td class="bad">no</td><td>camera height; room extends beyond photo</td></tr>
               <tr><td><code>c8a4a4&hellip;</code></td><td>0.843</td><td>0.900</td><td>yes</td><td class="bad">no</td><td>room extends beyond photo</td></tr>
-              <tr><td><code>d9ee0a&hellip;</code></td><td>0.951</td><td>0.967</td><td>yes</td><td class="bad">no</td><td>camera height; furniture outside; no usable floor mask</td></tr>
+              <tr><td><code>d9ee0a&hellip;</code><sup><a href="#fn-d9" id="fn-d9-ref">1</a></sup></td><td>0.951</td><td>0.967</td><td>yes</td><td class="bad">no</td><td>camera height; furniture outside; no usable floor mask</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="callout warn top-gap">
-          <p>
-            Optimization improved every photo, but <strong>the reliability gate flagged all four</strong>.
-            The gate is working as intended: a feasible, high-scoring layout can still rest on bad
-            geometry.
-          </p>
-        </div>
+        <p id="fn-d9" class="footnote"><sup>1</sup> Feasibility refers to the optimized plan; the flag is for the initial geometry (camera height, furniture outside room, no usable floor mask).</p>
+        <p class="note top-gap">
+          Optimization improved every photo, but the reliability gate flagged all four.
+          A feasible, high-scoring layout can still rest on bad geometry.
+        </p>
         <p class="note">
           A user-scale run on <code>d9ee0a&hellip;</code> scored 0.849 &rarr; 0.902 but was also
           flagged: implausible camera height, furniture outside the estimated room, no usable floor
           mask, and a fallback plane fit.
         </p>
 
-        <div class="callout top-gap">
-          <p class="callout-label">Human preference survey</p>
-          <p>
-            The rating tooling exists (<code>scripts/run_preference_survey.py</code>), but no raters
-            have completed it. This page makes no human-preference claim.
-          </p>
-        </div>
+        <figure class="figure wide top-gap">
+          <img src="assets/live_overlay.png" alt="An optimized floor plan overlaid on a hotel room photograph" width="1024" height="768">
+          <figcaption>
+            Live run on a hotel room photo (<code>c8a4a4&hellip;</code>): the recovered plan is projected back onto the photo.
+            Optimization lifts this room from 0.843 to 0.900, though the reliability gate still flags it because the room
+            extends beyond the frame.
+          </figcaption>
+        </figure>
+
+        <p class="note top-gap">
+          The rating tooling exists (<code>scripts/run_preference_survey.py</code>), but no raters
+          have completed it. This page makes no human-preference claim.
+        </p>
       </div>
     </section>
 
@@ -549,7 +606,7 @@
       <div class="shell">
         <div class="section-head">
           <p class="eyebrow">Findings</p>
-          <h2>What the project showed</h2>
+          <h2>Findings</h2>
         </div>
         <div class="findings">
           <article class="finding">
@@ -559,8 +616,8 @@
           </article>
           <article class="finding">
             <span>2</span>
-            <h3>Simple search is enough</h3>
-            <p>Greedy matches simulated annealing at half the cost. Once the soft terms plateau near 0.85&ndash;0.92, more search adds diversity but not quality.</p>
+            <h3>On these six rooms, greedy matched annealing</h3>
+            <p>Greedy matched simulated annealing at half the cost.</p>
           </article>
           <article class="finding">
             <span>3</span>
@@ -569,8 +626,8 @@
           </article>
           <article class="finding">
             <span>4</span>
-            <h3>Room-scale fine-tuning matters more than pretraining volume</h3>
-            <p>Training on whole rooms doubled mAP over object-centric data alone, from 0.125 to 0.256 mAP@0.5.</p>
+            <h3>Room-scale training data doubled mAP@0.5 on the room-like test split</h3>
+            <p>Adding room-scale data roughly doubled mAP@0.5 on the room-like test split (0.125 &rarr; 0.256).</p>
           </article>
           <article class="finding">
             <span>5</span>
@@ -590,7 +647,7 @@
       <div class="shell">
         <div class="section-head">
           <p class="eyebrow">Problems encountered</p>
-          <h2>What went wrong, and what was done</h2>
+          <h2>Problems</h2>
         </div>
         <div class="table-wrap">
           <table>
@@ -605,7 +662,7 @@
               <tr><td>Percentile room rectangle underestimates rooms whose far side is out of frame</td><td>Two of six rooms unsatisfiable</td><td>Containment repair (<code>expand_room_to_contain</code>, capped at 1.75&times; or 30 m) plus a reliability flag; a better boundary model is future work</td></tr>
               <tr><td>Floor mask below 2% coverage on cluttered photos</td><td>Plane fit falls back to all-depth fitting</td><td>Flagged as unreliable</td></tr>
               <tr><td>Desk/table confusion</td><td>Desk AP only 0.059</td><td>Documented; separation left as future work</td></tr>
-              <tr><td>The same scorer defines the objective and the metric</td><td>Gains are measured with the same scorer that defines the objective</td><td>Synthetic stress suite and ablation as independent checks; human survey tooling is available</td></tr>
+              <tr><td>The same scorer defines the objective and the metric</td><td>Gains are measured with the same scorer that defines the objective</td><td>Not resolved. Synthetic tests and ablation are partial checks.</td></tr>
             </tbody>
           </table>
         </div>
@@ -616,11 +673,11 @@
       <div class="shell">
         <div class="section-head">
           <p class="eyebrow">Discussion</p>
-          <h2>Supported claims and open problems</h2>
+          <h2>Discussion</h2>
         </div>
         <div class="grid-2">
-          <div class="callout good">
-            <p class="callout-label">What the results support</p>
+          <div>
+            <h3>What the results support</h3>
             <ul class="clean-list tight">
               <li>The spatial-reasoning layer measurably improves layout quality under a fixed scorer (+0.07 mean score, 0&rarr;4 of 6 feasible).</li>
               <li>The scorer penalizes the failure modes it is designed to catch, verified on synthetic layouts and by ablation.</li>
@@ -628,8 +685,8 @@
               <li>Greedy is the best quality/runtime tradeoff here; annealing is the choice when diverse alternatives are wanted.</li>
             </ul>
           </div>
-          <div class="callout warn">
-            <p class="callout-label">What the results do not support</p>
+          <div>
+            <h3>What the results do not support</h3>
             <ul class="clean-list tight">
               <li><strong>Metric accuracy</strong> of the recovered room. No hand-measured rooms exist.</li>
               <li><strong>Human preference.</strong> The survey tooling exists, but no raters have completed it.</li>
@@ -637,6 +694,10 @@
             </ul>
           </div>
         </div>
+        <p class="note top-gap">
+          The reliability gate has never passed a known-good result, so its false-positive rate
+          is unvalidated.
+        </p>
 
         <div class="grid-2 top-gap">
           <div class="card">
@@ -655,8 +716,10 @@
           <div class="card">
             <h3>What I learned</h3>
             <ul class="clean-list tight">
-              <li>Decomposing the problem showed where the main bottleneck is: perception geometry, not optimization.</li>
-              <li>Hard constraints plus lexicographic ranking make optimizer comparisons fair.</li>
+              <li>Catching the Open Images leakage early forced a dataset rebuild and taught me to verify splits before trusting results.</li>
+              <li>Discovering that relative depth cannot provide metric scale led to the four-mode scale system and the reliability gate.</li>
+              <li>Decomposing the problem showed the bottleneck is perception geometry, not optimization.</li>
+              <li>Hard constraints with lexicographic ranking make optimizer comparisons fair.</li>
               <li>Reporting uncertainty (the reliability gate) is as important as reporting a good score.</li>
             </ul>
             <h3 class="tight-top">Future work</h3>
@@ -678,7 +741,7 @@
       <div class="shell">
         <div class="section-head">
           <p class="eyebrow">Reproduce</p>
-          <h2>Run it locally</h2>
+          <h2>Reproduce</h2>
           <p>The full pipeline, experiments, and demo are in the repository. The test suite has 133 passing tests.</p>
         </div>
 
@@ -748,7 +811,7 @@ streamlit run app/streamlit_app.py</code></pre>
           <li>Merrell, P., Schkufza, E., &amp; Koltun, V. (2011). Computer-Generated Residential Building Layouts. ACM Transactions on Graphics.</li>
         </ul>
 
-        <p class="acknowledgments">Acknowledgments: course staff and instructor Mohit; compute used for training and evaluation.</p>
+        <p class="acknowledgments">Acknowledgments: course staff and instructor Mohit Pandey; NVIDIA RTX 3080 compute used for training and evaluation.</p>
       </div>
     </section>
   </main>
@@ -756,6 +819,7 @@ streamlit run app/streamlit_app.py</code></pre>
   <footer class="site-footer">
     <div class="shell footer-inner">
       <p>Room Layout Optimization &middot; CS 566 &middot; Fall 2026 &middot; Sashvath Karthik</p>
+      <p class="attribution">Open Images photos used under CC BY 4.0 (Kuznetsova et al., 2020).</p>
       <div class="footer-links">
         <a href="https://github.com/Sash-19/room-layout-optimization" target="_blank" rel="noopener">GitHub</a>
         <a href="#overview">Back to top</a>
