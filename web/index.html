@@ -100,9 +100,9 @@
           <p class="eyebrow">Motivation</p>
           <h2>Motivation</h2>
           <p>
-            People rearrange rooms by reasoning about overlap, walkways, doors, windows, and which
-            furniture belongs against a wall. That reasoning is almost always implicit and done by
-            trial and error.
+            Rearranging a room usually happens by eye and guesswork—overlap, walkways, doors,
+            windows, and which furniture belongs against a wall. That reasoning stays implicit
+            in most tools and methods.
           </p>
         </div>
         <div class="grid-2">
@@ -110,12 +110,12 @@
             <h3>Why it matters</h3>
             <ul class="clean-list">
               <li>Interior planning, real-estate staging, accessibility checks, and home-design apps all need a spatial model of a room. Most people have a photo, not a CAD file.</li>
-              <li>Most single-image methods are end-to-end black boxes. My pipeline exposes every intermediate result: detections, lifted footprints, violated constraints, and the score breakdown.</li>
-              <li>I separated two questions that are usually tangled together.</li>
+              <li>Most single-image methods are end-to-end black boxes. This pipeline exposes every intermediate result: detections, lifted footprints, violated constraints, and the score breakdown.</li>
+              <li>The project separates two questions that are usually tangled together.</li>
             </ul>
           </div>
           <div class="callout">
-            <p class="callout-label">The useful separation</p>
+            <p class="callout-label">The core separation</p>
             <p class="callout-question">&ldquo;Did we perceive the room correctly?&rdquo;</p>
             <p class="callout-vs">versus</p>
             <p class="callout-question">&ldquo;Given the perceived room, is the arrangement good?&rdquo;</p>
@@ -134,7 +134,7 @@
           <p class="eyebrow">Approach</p>
           <h2>Approach</h2>
           <p>
-            My system behaves like a small chain of questions, from &ldquo;what is in the room?&rdquo;
+            The pipeline breaks the problem into sequential checks, from &ldquo;what is in the room?&rdquo;
             to &ldquo;can I trust this geometry?&rdquo;
           </p>
         </div>
@@ -212,6 +212,23 @@
               <p><strong>Principle:</strong> report untrustworthy geometry by design.</p>
             </div>
           </div>
+        </div>
+
+        <div class="card top-gap">
+          <h3>Detector performance (E1)</h3>
+          <p>Room-like test split (1,199 images, 6,000 GT boxes):</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Model</th><th>mAP@0.5</th><th>mAP@0.5:0.95</th><th>Precision</th><th>Recall</th><th>F1</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Stage A (Open Images only)</td><td>0.1247</td><td>0.0757</td><td>0.336</td><td>0.164</td><td>0.220</td></tr>
+                <tr class="highlight"><td>Stage B (room-scale fine-tune)</td><td><strong>0.2555</strong></td><td><strong>0.1671</strong></td><td>0.421</td><td>0.318</td><td>0.362</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">Every class improves. Biggest gains: couch (+0.197) and door (+0.194). Weakest class: desk (AP 0.059), mostly desk/table confusion. Duplicate-file leakage in the earlier 120-image test split was caught and the run discarded.</p>
         </div>
 
         <div class="card top-gap">
@@ -463,7 +480,9 @@
           Only <code>overlap</code> and <code>door</code> prevent hard violations. <code>walk</code>,
           <code>clear</code>, and <code>wall</code> affect quality or walkable area. <code>path</code>,
           <code>pair</code>, <code>util</code>, and <code>window</code> have little or no effect on
-          this sample (removing <code>pair</code> slightly raises the score). The baseline row shows
+          this sample (removing <code>pair</code> slightly raises the score because weights are
+          renormalized when a term is removed, so the tiny 0.02 weight shift can nudge scores on
+          this small sample). The baseline row shows
           3 overlaps because two rooms (<code>000000000632</code>, <code>0000373_aa0fa79f</code>) are
           geometrically infeasible &mdash; their room rectangles cannot contain the furniture.
         </p>
@@ -797,6 +816,12 @@ streamlit run app/streamlit_app.py</code></pre>
             <span>Link will be added before submission.</span>
           </div>
         </div>
+
+        <p class="note top-gap">
+          Not yet run/collected: human preference survey (<code>scripts/run_preference_survey.py</code>);
+          hand-measured own-room dataset (template and protocol in <code>docs/own_room_dataset.md</code>).
+          These are explicitly excluded from claims in this report.
+        </p>
 
         <h3 class="subsection-title">References</h3>
         <ul class="references">
