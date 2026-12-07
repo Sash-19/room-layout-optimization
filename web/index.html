@@ -344,55 +344,6 @@
           </p>
         </div>
 
-        <h3 class="subsection-title">Detector: room-scale fine-tuning doubles mAP</h3>
-        <p class="section-sub">Room-like test split: 1,199 images, 6,000 ground-truth boxes.</p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Model</th><th>mAP@0.5</th><th>mAP@0.5:0.95</th><th>Precision</th><th>Recall</th><th>F1</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>Stage A (Open Images only)</td><td>0.1247</td><td>0.0757</td><td>0.336</td><td>0.164</td><td>0.220</td></tr>
-              <tr class="highlight"><td>Stage B (room-scale fine-tune)</td><td><strong>0.2555</strong></td><td><strong>0.1671</strong></td><td>0.421</td><td>0.318</td><td>0.362</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="note">
-          Every class improves. Biggest gains: couch (+0.197) and door (+0.194). Weakest class:
-          desk (AP 0.059), mostly desk/table confusion. I excluded the earlier 800-image run
-          because duplicate files leaked into its 120-image test split.
-        </p>
-        <p class="note">
-          Per-class AP@0.5, Stage A &rarr; Stage B: bed 0.264 &rarr; 0.438, desk 0.051 &rarr; 0.059,
-          chair 0.149 &rarr; 0.316, couch 0.076 &rarr; 0.273, table 0.175 &rarr; 0.259,
-          cabinet 0.097 &rarr; 0.211, door 0.082 &rarr; 0.276, window 0.103 &rarr; 0.212.
-        </p>
-
-        <h3 class="subsection-title">Scale calibration: reported scale modes</h3>
-        <p class="section-sub">Room <code>000000000632</code>, relative depth versus a metric-depth checkpoint.</p>
-        <details class="table-wrap">
-          <summary>Scale calibration table (click to expand)</summary>
-          <table>
-            <thead>
-              <tr><th>Depth</th><th>Requested</th><th>Reported</th><th>Scale</th><th>Room (m)</th><th>Camera height (m)</th><th>Score</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>relative</td><td>metric</td><td>unscaled</td><td>1.000</td><td>1.50 &times; 2.30</td><td>1.00</td><td>0.810</td></tr>
-              <tr><td>relative</td><td>reference</td><td>unscaled</td><td>1.000</td><td>1.50 &times; 2.30</td><td>1.00</td><td>0.810</td></tr>
-              <tr><td>relative</td><td>user</td><td>user</td><td>2.037</td><td>3.50 &times; 4.00</td><td>2.04</td><td>0.833</td></tr>
-              <tr><td>metric</td><td>metric</td><td>metric</td><td>1.000</td><td>1.50 &times; 1.76</td><td>1.60</td><td>0.867</td></tr>
-              <tr><td>metric</td><td>reference</td><td>unscaled</td><td>1.000</td><td>1.50 &times; 1.76</td><td>1.60</td><td>0.867</td></tr>
-              <tr><td>metric</td><td>user</td><td>user</td><td>2.302</td><td>3.50 &times; 4.00</td><td>3.67</td><td>0.875</td></tr>
-            </tbody>
-          </table>
-        </details>
-        <p class="note">
-          Relative depth cannot provide metric output, so requesting <code>metric</code> returns
-          <code>unscaled</code>. In <code>user</code> mode the room dimensions match the requested
-          values because those values define the scale; camera height then acts as a plausibility
-          check. No hand-measured ground truth exists, so accuracy columns are not available.
-        </p>
-
         <h3 class="subsection-title">Main result: optimization improves layouts</h3>
         <div class="table-wrap">
           <table>
@@ -560,6 +511,55 @@
               <p class="note">Heavier <code>walk</code> weight buys about 0.25 m&sup2; more walkable area without raising the baseline score. Hard-constraint feasibility does not depend on weights.</p>
             </div>
         </div>
+
+        <h3 class="subsection-title">Detector: room-scale fine-tuning doubles mAP</h3>
+        <p class="section-sub">Room-like test split: 1,199 images, 6,000 ground-truth boxes.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Model</th><th>mAP@0.5</th><th>mAP@0.5:0.95</th><th>Precision</th><th>Recall</th><th>F1</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Stage A (Open Images only)</td><td>0.1247</td><td>0.0757</td><td>0.336</td><td>0.164</td><td>0.220</td></tr>
+              <tr class="highlight"><td>Stage B (room-scale fine-tune)</td><td><strong>0.2555</strong></td><td><strong>0.1671</strong></td><td>0.421</td><td>0.318</td><td>0.362</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">
+          Every class improves. Biggest gains: couch (+0.197) and door (+0.194). Weakest class:
+          desk (AP 0.059), mostly desk/table confusion. I excluded the earlier 800-image run
+          because duplicate files leaked into its 120-image test split.
+        </p>
+        <p class="note">
+          Per-class AP@0.5, Stage A &rarr; Stage B: bed 0.264 &rarr; 0.438, desk 0.051 &rarr; 0.059,
+          chair 0.149 &rarr; 0.316, couch 0.076 &rarr; 0.273, table 0.175 &rarr; 0.259,
+          cabinet 0.097 &rarr; 0.211, door 0.082 &rarr; 0.276, window 0.103 &rarr; 0.212.
+        </p>
+
+        <h3 class="subsection-title">Scale calibration: reported scale modes</h3>
+        <p class="section-sub">Room <code>000000000632</code>, relative depth versus a metric-depth checkpoint.</p>
+        <details class="table-wrap">
+          <summary>Scale calibration table (click to expand)</summary>
+          <table>
+            <thead>
+              <tr><th>Depth</th><th>Requested</th><th>Reported</th><th>Scale</th><th>Room (m)</th><th>Camera height (m)</th><th>Score</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>relative</td><td>metric</td><td>unscaled</td><td>1.000</td><td>1.50 &times; 2.30</td><td>1.00</td><td>0.810</td></tr>
+              <tr><td>relative</td><td>reference</td><td>unscaled</td><td>1.000</td><td>1.50 &times; 2.30</td><td>1.00</td><td>0.810</td></tr>
+              <tr><td>relative</td><td>user</td><td>user</td><td>2.037</td><td>3.50 &times; 4.00</td><td>2.04</td><td>0.833</td></tr>
+              <tr><td>metric</td><td>metric</td><td>metric</td><td>1.000</td><td>1.50 &times; 1.76</td><td>1.60</td><td>0.867</td></tr>
+              <tr><td>metric</td><td>reference</td><td>unscaled</td><td>1.000</td><td>1.50 &times; 1.76</td><td>1.60</td><td>0.867</td></tr>
+              <tr><td>metric</td><td>user</td><td>user</td><td>2.302</td><td>3.50 &times; 4.00</td><td>3.67</td><td>0.875</td></tr>
+            </tbody>
+          </table>
+        </details>
+        <p class="note">
+          Relative depth cannot provide metric output, so requesting <code>metric</code> returns
+          <code>unscaled</code>. In <code>user</code> mode the room dimensions match the requested
+          values because those values define the scale; camera height then acts as a plausibility
+          check. No hand-measured ground truth exists, so accuracy columns are not available.
+        </p>
 
         <h3 class="subsection-title">Live runs on fresh photos</h3>
         <p class="section-sub">Full live stack (detection + depth + segmentation), room-scale detector.</p>
