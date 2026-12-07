@@ -274,10 +274,9 @@
               <tr><th>Component</th><th>Detail</th></tr>
             </thead>
             <tbody>
-              <tr><td>Stage A (Open Images)</td><td>YOLOv8n, 50 epochs, early stop at epoch 24, NVIDIA RTX 3080</td></tr>
-              <tr><td>Stage B (Room-like)</td><td>YOLOv8n fine-tune, 30 epochs, early stop at epoch 24, NVIDIA RTX 3080</td></tr>
+              <tr><td>Stage A (Open Images)</td><td>YOLOv8s, 60 epochs (patience 60), RTX 5060 mobile</td></tr>
+              <tr><td>Stage B (Room-like)</td><td>YOLOv8s fine-tune from Stage A, 40 epochs (patience 15), ran 39 epochs, RTX 5060 mobile</td></tr>
               <tr><td>End-to-end runtime (cached room)</td><td>~4&ndash;21 s depending on optimizer (fast budget)</td></tr>
-              <tr><td>End-to-end runtime (live photo)</td><td>~60&ndash;90 s (detection + depth + segmentation + optimization)</td></tr>
             </tbody>
           </table>
         </div>
@@ -409,7 +408,7 @@
           </table>
         </div>
         <div class="takeaways">
-          <p><strong>Greedy ties annealing at about half the runtime and 1.6&times; fewer evaluations.</strong> Annealing&rsquo;s advantage is top-K diversity; its best score is no better. Genetic is competitive but pays for population overhead on this small sample.</p>
+          <p><strong>On these six rooms, greedy matched annealing at half the runtime and 1.6&times; fewer evaluations.</strong> Annealing&rsquo;s advantage is top-K diversity; its best score is no better. Genetic is competitive but pays for population overhead on this small sample.</p>
         </div>
         <p class="note">
           The initial 0/6 feasible rate largely reflects perception and class-prior errors in the
@@ -462,10 +461,6 @@
             <img src="assets/e4_curves.png" alt="Score versus evaluations for four optimizers" width="2340" height="1140">
             <figcaption>Score vs. evaluations. Greedy reaches annealing quality with fewer evaluations; genetic pays for population overhead.</figcaption>
           </figure>
-          <figure class="figure">
-            <img src="assets/e7_ablation.png" alt="Ablation bar chart showing score and feasibility when each scoring term is removed" width="1715" height="829">
-            <figcaption>Ablation: removing the overlap term makes every layout infeasible; removing the door term brings back blocked doorways.</figcaption>
-          </figure>
         </div>
 
         <h3 class="subsection-title">Synthetic stress tests: does the scorer catch what it should?</h3>
@@ -492,6 +487,10 @@
 
         <h3 class="subsection-title">Ablation: what each scoring term contributes</h3>
         <p class="section-sub">Each term is removed from the objective, then the result is evaluated with the full scorer.</p>
+        <figure class="figure wide top-gap">
+          <img src="assets/e7_ablation.png" alt="Ablation bar chart showing score and feasibility when each scoring term is removed" width="1715" height="829">
+          <figcaption>Ablation: removing the overlap term makes every layout infeasible; removing the door term brings back blocked doorways.</figcaption>
+        </figure>
         <details class="table-wrap">
           <summary>Full ablation table (click to expand)</summary>
           <table>
@@ -516,7 +515,9 @@
           Only <code>overlap</code> and <code>door</code> prevent hard violations. <code>walk</code>,
           <code>clear</code>, and <code>wall</code> affect quality or walkable area. <code>path</code>,
           <code>pair</code>, <code>util</code>, and <code>window</code> have little or no effect on
-          this sample (removing <code>pair</code> slightly raises the score).
+          this sample (removing <code>pair</code> slightly raises the score). The baseline row shows
+          3 overlaps because two rooms (<code>000000000632</code>, <code>0000373_aa0fa79f</code>) are
+          geometrically infeasible &mdash; their room rectangles cannot contain the furniture.
         </p>
 
         <div class="grid-2 top-gap">
@@ -535,6 +536,10 @@
               </table>
             </div>
             <p class="note">Optimization still helps at every noise level; the gain shrinks by about 23% at the largest noise.</p>
+            <figure class="figure wide top-gap">
+              <img src="assets/e6_robustness.png" alt="Robustness plot showing mean score delta and improvement rate versus injected noise" width="975" height="630">
+              <figcaption>Noise robustness: the optimizer keeps improving layouts, but cannot replace accurate geometry.</figcaption>
+            </figure>
           </div>
             <div class="card">
               <h3>Weight sensitivity</h3>
@@ -555,10 +560,6 @@
               <p class="note">Heavier <code>walk</code> weight buys about 0.25 m&sup2; more walkable area without raising the baseline score. Hard-constraint feasibility does not depend on weights.</p>
             </div>
         </div>
-        <figure class="figure wide top-gap">
-          <img src="assets/e6_robustness.png" alt="Robustness plot showing mean score delta and improvement rate versus injected noise" width="975" height="630">
-          <figcaption>Noise robustness: the optimizer keeps improving layouts, but cannot replace accurate geometry.</figcaption>
-        </figure>
 
         <h3 class="subsection-title">Live runs on fresh photos</h3>
         <p class="section-sub">Full live stack (detection + depth + segmentation), room-scale detector.</p>
@@ -616,17 +617,12 @@
           </article>
           <article class="finding">
             <span>2</span>
-            <h3>On these six rooms, greedy matched annealing</h3>
-            <p>Greedy matched simulated annealing at half the cost.</p>
+            <h3>Ablation confirms the constraints are necessary</h3>
+            <p>Removing the overlap term made all layouts infeasible (14 overlaps); removing the door term brought back blocked doors (3). Other terms affect quality or walkable area but do not cause hard violations.</p>
           </article>
           <article class="finding">
             <span>3</span>
-            <h3>Ablation confirms the constraints are necessary</h3>
-            <p>Removing a single term reproduces exactly the failure it was designed to prevent: 14 overlaps without the overlap term, 3 blocked doors without the door term.</p>
-          </article>
-          <article class="finding">
-            <span>4</span>
-            <h3>Room-scale training data doubled mAP@0.5 on the room-like test split</h3>
+            <h3>Room-scale training doubled mAP@0.5</h3>
             <p>Adding room-scale data roughly doubled mAP@0.5 on the room-like test split (0.125 &rarr; 0.256).</p>
           </article>
           <article class="finding">
@@ -696,7 +692,8 @@
         </div>
         <p class="note top-gap">
           The reliability gate has never passed a known-good result, so its false-positive rate
-          is unvalidated.
+          is unvalidated. The six cached rooms were not evaluated with the gate; the gate was
+          only applied to live photos.
         </p>
 
         <div class="grid-2 top-gap">
@@ -811,7 +808,7 @@ streamlit run app/streamlit_app.py</code></pre>
           <li>Merrell, P., Schkufza, E., &amp; Koltun, V. (2011). Computer-Generated Residential Building Layouts. ACM Transactions on Graphics.</li>
         </ul>
 
-        <p class="acknowledgments">Acknowledgments: course staff and instructor Mohit Pandey; NVIDIA RTX 3080 compute used for training and evaluation.</p>
+        <p class="acknowledgments">Acknowledgments: course staff; NVIDIA RTX 5060 mobile compute used for training and evaluation.</p>
       </div>
     </section>
   </main>
@@ -819,7 +816,7 @@ streamlit run app/streamlit_app.py</code></pre>
   <footer class="site-footer">
     <div class="shell footer-inner">
       <p>Room Layout Optimization &middot; CS 566 &middot; Fall 2026 &middot; Sashvath Karthik</p>
-      <p class="attribution">Open Images photos used under CC BY 4.0 (Kuznetsova et al., 2020).</p>
+      <p class="attribution">Open Images annotations CC BY 4.0; images carry individual licenses (mostly CC BY 2.0). Kuznetsova et al., 2020.</p>
       <div class="footer-links">
         <a href="https://github.com/Sash-19/room-layout-optimization" target="_blank" rel="noopener">GitHub</a>
         <a href="#overview">Back to top</a>

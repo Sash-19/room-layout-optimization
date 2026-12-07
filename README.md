@@ -139,7 +139,7 @@ If you use this work, please cite the final report or the repository:
 
 Code: MIT License.  
 Documentation and report: CC BY 4.0.  
-Open Images photos: CC BY 4.0 (Kuznetsova et al., 2020).  
+Open Images annotations: CC BY 4.0; images carry individual licenses (mostly CC BY 2.0) (Kuznetsova et al., 2020).  
 SUN RGB-D: See original dataset license.
 
 ---
@@ -157,4 +157,4 @@ SUN RGB-D: See original dataset license.
 
 ## Acknowledgments
 
-Course staff and instructor Mohit Pandey; NVIDIA RTX 3080 compute used for training and evaluation.
+Course staff; NVIDIA RTX 5060 mobile compute used for training and evaluation.
