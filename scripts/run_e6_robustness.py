@@ -13,6 +13,7 @@ if str(ROOT) not in sys.path:
 
 from src.floorplan.noise import jitter_plan
 from src.floorplan.representation import FloorPlan
+from src.geometry.visualize import ACCENT, GRID, INK, MUTED, PAPER
 from src.optimization import genetic_algorithm, greedy_search, random_search, simulated_annealing
 from src.scoring.score import LayoutScorer
 from src.utils import ensure_dir, load_yaml, save_json
@@ -92,26 +93,56 @@ def save_plot(summary: dict[str, dict], path: Path) -> None:
     import matplotlib.pyplot as plt
 
     levels = [float(level) for level in summary]
-    figure, ax = plt.subplots(figsize=(6.5, 4.2))
-    ax.errorbar(
+    plt.rcParams["font.family"] = ["Segoe UI", "DejaVu Sans"]
+    figure, ax1 = plt.subplots(figsize=(6.5, 4.2))
+    figure.set_facecolor(PAPER)
+    ax1.set_facecolor(PAPER)
+
+    # Left axis: mean score delta
+    ax1.plot(
         levels,
         [summary[f"{level:.2f}"]["mean_delta"] for level in levels],
         marker="o",
+        markersize=4,
+        color=ACCENT,
+        linewidth=1.8,
         label="mean score delta",
     )
-    ax.plot(
+    ax1.set_xlabel("injected position noise σ (m)", fontsize=9, color=MUTED)
+    ax1.set_ylabel("mean score delta", fontsize=9, color=ACCENT)
+    ax1.tick_params(axis='y', labelsize=8, colors=ACCENT)
+    ax1.tick_params(axis='x', labelsize=8, colors=MUTED)
+
+    # Right axis: improvement rate
+    ax2 = ax1.twinx()
+    ax2.plot(
         levels,
         [summary[f"{level:.2f}"]["improved_rate"] for level in levels],
         marker="s",
+        markersize=4,
+        color=MUTED,
+        linewidth=1.4,
         label="improvement rate",
     )
-    ax.set_xlabel("injected position noise sigma (m)")
-    ax.set_ylabel("value")
-    ax.set_title("Optimizer robustness to floor-plan noise")
-    ax.grid(True, linestyle=":", alpha=0.4)
-    ax.legend()
+    ax2.set_ylabel("improvement rate", fontsize=9, color=MUTED)
+    ax2.tick_params(axis='y', labelsize=8, colors=MUTED)
+
+    # Title and grid
+    ax1.set_title("Optimizer robustness to floor-plan noise", fontsize=10, color=INK, fontweight="normal")
+    ax1.grid(True, color=GRID, linestyle=":", linewidth=0.8, alpha=1)
+    for spine in ("top", "right"):
+        ax1.spines[spine].set_visible(False)
+    for spine in ("left", "bottom"):
+        ax1.spines[spine].set_color("#d3cabd")
+        ax1.spines[spine].set_linewidth(0.8)
+
+    # Legends
+    lines1, labels1 = ax1.get_legend_handles_labels()
+    lines2, labels2 = ax2.get_legend_handles_labels()
+    ax1.legend(lines1 + lines2, labels1 + labels2, frameon=False, fontsize=8, loc="lower left", labelcolor=[ACCENT, MUTED])
+
     figure.tight_layout()
-    figure.savefig(path, dpi=150)
+    figure.savefig(path, dpi=150, facecolor=figure.get_facecolor())
     plt.close(figure)
 
 

@@ -37,7 +37,6 @@
         <a href="#problems">Problems</a>
         <a href="#discussion">Discussion</a>
         <a href="#reproduce">Reproduce</a>
-        <a href="https://github.com/Sash-19/room-layout-optimization" target="_blank" rel="noopener">Video</a>
       </nav>
     </div>
   </header>
@@ -56,7 +55,6 @@
           <div class="hero-actions">
             <a class="button primary" href="#results">See the results</a>
             <a class="button" href="https://github.com/Sash-19/room-layout-optimization" target="_blank" rel="noopener">Source</a>
-            <a class="button" href="https://github.com/Sash-19/room-layout-optimization" target="_blank" rel="noopener">Video</a>
           </div>
           <p class="byline">
             Sashvath Karthik &middot; Fall 2026 &middot;
@@ -216,40 +214,39 @@
           </div>
         </div>
 
-        <div class="grid-2 top-gap">
-          <div class="card">
-            <h3>Hard constraints</h3>
-            <ul class="clean-list tight">
-              <li><code>outside_room</code>: a footprint is not fully inside the room</li>
-              <li><code>overlap</code>: two footprints intersect beyond tolerance</li>
-              <li><code>door_blocked</code>: a footprint intrudes on the door clear zone</li>
-              <li><code>window_blocked</code>: tall furniture fully covers a window zone</li>
-            </ul>
-            <p>Candidates are ranked lexicographically by <code>(feasible, score, -violation_area)</code>, so feasibility always outranks quality.</p>
+        <div class="card top-gap">
+          <h3>Hard constraints</h3>
+          <ul class="clean-list tight">
+            <li><code>outside_room</code>: a footprint is not fully inside the room</li>
+            <li><code>overlap</code>: two footprints intersect beyond tolerance</li>
+            <li><code>door_blocked</code>: a footprint intrudes on the door clear zone</li>
+            <li><code>window_blocked</code>: tall furniture fully covers a window zone</li>
+          </ul>
+          <p>Candidates are ranked lexicographically by <code>(feasible, score, -violation_area)</code>, so feasibility always outranks quality.</p>
+        </div>
+
+        <div class="card top-gap">
+          <h3>Soft terms</h3>
+          <p><code>overlap</code>, <code>walk</code>, <code>path</code>, <code>wall</code>, <code>door</code>, <code>window</code>, <code>util</code>, <code>clear</code>, <code>pair</code>.</p>
+          <p>Walkable area is measured with a distance transform, and door reachability uses A*. The score breakdown exposes every term, so a surprising result can be traced.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Term</th><th>Meaning</th><th>Weight</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>overlap</code></td><td>Penalizes footprint intersections</td><td>0.06</td></tr>
+                <tr><td><code>walk</code></td><td>Rewards walkable area (distance transform)</td><td>0.22</td></tr>
+                <tr><td><code>path</code></td><td>Rewards short door-to-furniture paths (A*)</td><td>0.08</td></tr>
+                <tr><td><code>wall</code></td><td>Rewards furniture near walls</td><td>0.14</td></tr>
+                <tr><td><code>door</code></td><td>Penalizes blocking door clearance zones</td><td>0.18</td></tr>
+                <tr><td><code>window</code></td><td>Penalizes tall furniture covering windows</td><td>0.04</td></tr>
+                <tr><td><code>util</code></td><td>Rewards room utilization (coverage)</td><td>0.10</td></tr>
+                <tr><td><code>clear</code></td><td>Rewards front clearance for furniture</td><td>0.16</td></tr>
+                <tr><td><code>pair</code></td><td>Rewards co-location of furniture pairs</td><td>0.02</td></tr>
+              </tbody>
+            </table>
           </div>
-            <div class="card">
-              <h3>Soft terms</h3>
-              <p><code>overlap</code>, <code>walk</code>, <code>path</code>, <code>wall</code>, <code>door</code>, <code>window</code>, <code>util</code>, <code>clear</code>, <code>pair</code>.</p>
-              <p>Walkable area is measured with a distance transform, and door reachability uses A*. The score breakdown exposes every term, so a surprising result can be traced.</p>
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr><th>Term</th><th>Meaning</th><th>Weight</th></tr>
-                  </thead>
-                  <tbody>
-                    <tr><td><code>overlap</code></td><td>Penalizes footprint intersections</td><td>0.06</td></tr>
-                    <tr><td><code>walk</code></td><td>Rewards walkable area (distance transform)</td><td>0.22</td></tr>
-                    <tr><td><code>path</code></td><td>Rewards short door-to-furniture paths (A*)</td><td>0.08</td></tr>
-                    <tr><td><code>wall</code></td><td>Rewards furniture near walls</td><td>0.14</td></tr>
-                    <tr><td><code>door</code></td><td>Penalizes blocking door clearance zones</td><td>0.18</td></tr>
-                    <tr><td><code>window</code></td><td>Penalizes tall furniture covering windows</td><td>0.04</td></tr>
-                    <tr><td><code>util</code></td><td>Rewards room utilization (coverage)</td><td>0.10</td></tr>
-                    <tr><td><code>clear</code></td><td>Rewards front clearance for furniture</td><td>0.16</td></tr>
-                    <tr><td><code>pair</code></td><td>Rewards co-location of furniture pairs</td><td>0.02</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
         </div>
 
         <div class="table-wrap top-gap">
@@ -560,6 +557,11 @@
           values because those values define the scale; camera height then acts as a plausibility
           check. No hand-measured ground truth exists, so accuracy columns are not available.
         </p>
+        <p class="note">
+          <strong>Units:</strong> All area values (m&sup2;) and dimensions (m) in tables and figures are metric
+          only in <code>metric</code> and <code>user</code> scale modes. In <code>reference</code> and
+          <code>unscaled</code> modes, values are unitless or relative to the reference object.
+        </p>
 
         <h3 class="subsection-title">Live runs on fresh photos</h3>
         <p class="section-sub">Full live stack (detection + depth + segmentation), room-scale detector.</p>
@@ -588,11 +590,12 @@
         </p>
 
         <figure class="figure wide top-gap">
-          <img src="assets/live_overlay.png" alt="An optimized floor plan overlaid on a hotel room photograph" width="1024" height="768">
+          <img src="assets/live_overlay.png" alt="Optimized floor plan overlaid on a hotel room photograph" width="1024" height="768">
           <figcaption>
-            Live run on a hotel room photo (<code>c8a4a4&hellip;</code>): the recovered plan is projected back onto the photo.
-            Optimization lifts this room from 0.843 to 0.900, though the reliability gate still flags it because the room
-            extends beyond the frame.
+            Live run on a hotel room photo (<code>c8a4a4&hellip;</code>): the <strong>optimized</strong> floor plan is projected back onto the photo.
+            Optimization lifts this room from 0.843 to 0.900. The reliability gate flags it because the room extends beyond the frame.
+            Note: the detector misclassifies the bar counter as a table (visible center-right); the overlay shows the <strong>optimized</strong> positions,
+            where furniture has been rearranged to improve layout quality.
           </figcaption>
         </figure>
 
@@ -626,12 +629,12 @@
             <p>Adding room-scale data roughly doubled mAP@0.5 on the room-like test split (0.125 &rarr; 0.256).</p>
           </article>
           <article class="finding">
-            <span>5</span>
+            <span>4</span>
             <h3>Explicit scale reporting changed behavior</h3>
             <p>Requesting <code>metric</code> with a relative-depth model now returns <code>unscaled</code> rather than a false metric value. In <code>user</code> mode the room dimensions match the requested values because those values set the scale, and camera height becomes a plausibility check. The same image gave 2.04 m with relative depth and 3.67 m with the metric checkpoint.</p>
           </article>
           <article class="finding">
-            <span>6</span>
+            <span>5</span>
             <h3>A high score can still hide bad geometry</h3>
             <p>Live photo <code>d9ee0a&hellip;</code> scored 0.967 yet was flagged for a missing floor mask and an implausible camera height. The score alone would hide both problems, so the reliability flag is reported alongside it.</p>
           </article>

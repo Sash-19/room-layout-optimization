@@ -98,3 +98,23 @@ document.querySelectorAll(".copy-button").forEach((button) => {
     }, 1600);
   });
 });
+
+// Click-to-enlarge for figures
+document.querySelectorAll("figure.figure img").forEach((img) => {
+  img.style.cursor = "zoom-in";
+  img.addEventListener("click", () => {
+    const overlay = document.createElement("div");
+    overlay.style.cssText = `
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.9); display: flex; align-items: center; justify-content: center;
+      z-index: 1000; cursor: zoom-out;
+    `;
+    const enlarged = document.createElement("img");
+    enlarged.src = img.src;
+    enlarged.alt = img.alt;
+    enlarged.style.cssText = "max-width: 95%; max-height: 95%; box-shadow: 0 0 30px rgba(0,0,0,0.5);";
+    overlay.appendChild(enlarged);
+    overlay.addEventListener("click", () => overlay.remove());
+    document.body.appendChild(overlay);
+  });
+});
