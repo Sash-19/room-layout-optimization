@@ -53,7 +53,6 @@ Copy-Item results\experiments\e7_ablation\e7_ablation.png web\assets\e7_ablation
 
 ## Before publishing
 
-- Replace the "Presentation video coming soon" card with the real link.
 - Add the Streamlit demo link if it is hosted, or keep the "run locally" instructions.
 - The "Full report" link points at
   `https://github.com/Sash-19/room-layout-optimization/blob/main/docs/final_report_full.md`.
